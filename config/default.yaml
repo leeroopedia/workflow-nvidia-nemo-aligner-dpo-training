@@ -1,0 +1,96 @@
+# ============================================================================
+# DPO Training Configuration
+# ============================================================================
+# Default configuration for Direct Preference Optimization training.
+# Override any parameter via CLI: python scripts/train.py --config config/default.yaml
+# ============================================================================
+
+# --- Trainer Settings ---
+trainer:
+  num_nodes: 1
+  devices: 1
+  accelerator: gpu
+  precision: bf16-mixed
+
+  dpo:
+    max_epochs: 1
+    max_steps: -1               # -1 means use max_epochs instead
+    val_check_interval: 0.1     # Validate every 10% of training
+    save_interval: 100          # Save checkpoint every N steps
+    gradient_clip_val: 1.0      # Gradient clipping norm
+    limit_val_batches: 100      # Max validation batches per check
+
+# --- Model Settings ---
+model:
+  # Path to the pretrained / SFT model checkpoint (.nemo format)
+  restore_from_path: null       # REQUIRED: set to your .nemo checkpoint path
+
+  # Batch sizes
+  micro_batch_size: 1
+  global_batch_size: 64
+
+  # Megatron settings
+  megatron_amp_O2: true         # Use AMP O2 for performance
+  encoder_seq_length: 4096      # Model's max sequence length
+  seed: 1234
+
+  # --- DPO-Specific Parameters ---
+  dpo:
+    log_prob_forward_micro_batch_size: 1
+    ref_policy_kl_penalty: 0.2  # Beta: KL divergence penalty weight (0.1-1.0)
+    preference_average_log_probs: false
+    sft_average_log_probs: false
+    gt_reward_scale: 1.0        # Ground truth reward scaling (for RPO)
+    preference_loss: dpo        # Loss type: dpo | ipo | rpo_sq | rpo_bwd_kl | rpo_fwd_kl
+    preference_loss_weight: 1.0 # Weight for preference loss term
+    sft_loss_weight: 0.0        # Weight for auxiliary SFT loss (0 = disabled)
+
+  # --- PEFT / LoRA Settings ---
+  peft:
+    peft_scheme: "none"         # "none" for full-parameter, "lora" for LoRA
+    # LoRA configuration (only used when peft_scheme=lora)
+    lora_tuning:
+      target_modules: ["attention_qkv"]
+      adapter_dim: 32
+      alpha: 32
+
+  # --- Data Settings ---
+  data:
+    data_impl: jsonl            # jsonl | packed_jsonl
+    seq_length: 4096            # Max sequence length for data
+    train_ds:
+      file_path: null           # REQUIRED: path to training JSONL
+      shuffle: true
+    validation_ds:
+      file_path: null           # REQUIRED: path to validation JSONL
+      shuffle: false
+    # Default reward values for samples missing explicit rewards
+    default_chosen_reward: 1.0
+    default_rejected_reward: 0.0
+
+  # --- Optimizer Settings ---
+  optim:
+    name: distributed_fused_adam
+    lr: 5.0e-7
+    weight_decay: 0.01
+    betas: [0.9, 0.98]
+    sched:
+      name: CosineAnnealing
+      warmup_steps: 10
+      constant_steps: 1000
+      min_lr: 0.0
+
+# --- Experiment Manager ---
+exp_manager:
+  exp_dir: ./results
+  name: dpo_training
+  create_wandb_logger: false
+  wandb_logger_kwargs:
+    project: nemo-dpo
+    name: null
+  create_checkpoint_callback: true
+  checkpoint_callback_params:
+    monitor: val_loss
+    mode: min
+    save_top_k: 3
+    every_n_train_steps: 100

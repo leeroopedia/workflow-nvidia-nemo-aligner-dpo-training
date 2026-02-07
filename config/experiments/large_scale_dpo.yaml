@@ -1,0 +1,38 @@
+# ============================================================================
+# Large-Scale DPO Training Configuration
+# ============================================================================
+# Configuration for multi-node DPO training with higher batch sizes.
+# Recommended for production-grade alignment runs.
+#
+# Usage:
+#   python scripts/train.py --config config/experiments/large_scale_dpo.yaml \
+#       model.restore_from_path=/path/to/model.nemo \
+#       model.data.train_ds.file_path=/path/to/train.jsonl \
+#       model.data.validation_ds.file_path=/path/to/val.jsonl
+# ============================================================================
+
+defaults:
+  - ../default
+
+trainer:
+  num_nodes: 8
+  devices: 8
+
+  dpo:
+    max_epochs: 1
+    save_interval: 50
+    gradient_clip_val: 1.0
+
+model:
+  global_batch_size: 512
+
+  dpo:
+    ref_policy_kl_penalty: 0.2
+    preference_loss: dpo
+    sft_loss_weight: 0.0
+
+  optim:
+    lr: 3.0e-7
+    sched:
+      warmup_steps: 20
+      constant_steps: 2000

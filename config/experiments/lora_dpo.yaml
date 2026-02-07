@@ -1,0 +1,29 @@
+# ============================================================================
+# LoRA DPO Training Configuration
+# ============================================================================
+# DPO training with LoRA adapters instead of full-parameter tuning.
+# Benefits: no separate reference model storage, lower memory usage.
+#
+# Usage:
+#   python scripts/train.py --config config/experiments/lora_dpo.yaml \
+#       model.restore_from_path=/path/to/model.nemo \
+#       model.data.train_ds.file_path=/path/to/train.jsonl \
+#       model.data.validation_ds.file_path=/path/to/val.jsonl
+# ============================================================================
+
+defaults:
+  - ../default
+
+model:
+  global_batch_size: 128
+
+  dpo:
+    ref_policy_kl_penalty: 0.1
+    preference_loss: dpo
+
+  peft:
+    peft_scheme: "lora"
+    lora_tuning:
+      target_modules: ["attention_qkv"]
+      adapter_dim: 32
+      alpha: 32
